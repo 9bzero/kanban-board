@@ -1,9 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Plus, X, GripVertical } from 'lucide-react'
 
-type Priority = 'low' | 'medium' | 'high'
-type Card = { id: string; title: string; description: string; priority: Priority }
-type Column = { id: string; title: string; cards: Card[] }
+import { addCard, deleteCard, moveCard, type Column, type Priority } from './lib/board'
 
 const PRIORITY_COLORS: Record<Priority, string> = {
   low: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
@@ -39,33 +37,19 @@ export default function App() {
 
   useEffect(() => { localStorage.setItem('kanban', JSON.stringify(columns)) }, [columns])
 
-  function addCard(colId: string) {
+  function handleAddCard(colId: string) {
     if (!form.title.trim()) return
-    setColumns(cols => cols.map(c => c.id === colId
-      ? { ...c, cards: [...c.cards, { id: genId(), title: form.title, description: form.description, priority: form.priority }] }
-      : c))
+    setColumns(cols => addCard(cols, colId, { id: genId(), title: form.title, description: form.description, priority: form.priority }))
     setForm({ title: '', description: '', priority: 'medium' })
     setAdding(null)
   }
 
-  function deleteCard(colId: string, cardId: string) {
-    setColumns(cols => cols.map(c => c.id === colId ? { ...c, cards: c.cards.filter(card => card.id !== cardId) } : c))
-  }
 
   function onDragStart(cardId: string, fromCol: string) { dragging.current = { cardId, fromCol } }
   function onDrop(toColId: string) {
     if (!dragging.current) return
     const { cardId, fromCol } = dragging.current
-    if (fromCol === toColId) return
-    setColumns(cols => {
-      const card = cols.find(c => c.id === fromCol)?.cards.find(c => c.id === cardId)
-      if (!card) return cols
-      return cols.map(c => {
-        if (c.id === fromCol) return { ...c, cards: c.cards.filter(x => x.id !== cardId) }
-        if (c.id === toColId) return { ...c, cards: [...c.cards, card] }
-        return c
-      })
-    })
+    setColumns(cols => moveCard(cols, cardId, fromCol, toColId))
     dragging.current = null
   }
 
@@ -100,7 +84,7 @@ export default function App() {
                         {card.description && <p className="text-xs text-slate-400 mt-1 leading-relaxed">{card.description}</p>}
                         <span className={`inline-block mt-2 text-xs px-2 py-0.5 rounded border ${PRIORITY_COLORS[card.priority]} capitalize`}>{card.priority}</span>
                       </div>
-                      <button onClick={() => deleteCard(col.id, card.id)} className="opacity-0 group-hover:opacity-100 text-slate-500 hover:text-rose-400 transition-all shrink-0">
+                      <button onClick={() => setColumns(cols => deleteCard(cols, col.id, card.id))} className="opacity-0 group-hover:opacity-100 text-slate-500 hover:text-rose-400 transition-all shrink-0">
                         <X size={14}/>
                       </button>
                     </div>
@@ -119,7 +103,7 @@ export default function App() {
                       <option value="high">High priority</option>
                     </select>
                     <div className="flex gap-2">
-                      <button onClick={() => addCard(col.id)} className="flex-1 py-1.5 rounded bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition-colors">Add Card</button>
+                      <button onClick={() => handleAddCard(col.id)} className="flex-1 py-1.5 rounded bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition-colors">Add Card</button>
                       <button onClick={() => setAdding(null)} className="px-3 py-1.5 rounded bg-slate-700 text-slate-300 text-xs hover:bg-slate-600 transition-colors">Cancel</button>
                     </div>
                   </div>
